@@ -21,10 +21,20 @@ It integrates:
 🚀 Features
 
 ✅ Real-time Web Scraping – Fetches cybersecurity news automatically from Google News every 5 minutes.
+
+
 ✅ AI-Powered Predictions – Uses TF-IDF Vectorization + Cosine Similarity to match user queries with the most relevant cyber incidents.
+
+
 ✅ Interactive Search – User can enter keywords (e.g., phishing, ransomware, DDoS) and instantly see related cybercrime predictions.
+
+
 ✅ Dynamic Dashboard –  frontend updates with the latest incidents.
+
+
 ✅ Automated Storage – News articles are saved in news.csv for continuous training and predictions.
+
+
 ✅ 📍 Location-Based Alerts – Detects user’s city/country (via browser geolocation) and alerts them if a cyber incident is reported in or near their region.
 
 🛠️ Tech Stack
