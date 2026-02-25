@@ -5,14 +5,19 @@ import pandas as pd
 
 url = "https://news.google.com/search?q=cybersecurity&hl=en-IN&gl=IN&ceid=IN%3Aen"
 
-response = requests.get(url)
-# print(response)
+headers = {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+}
+
+response = requests.get(url, headers=headers)
+print(f"Status Code: {response.status_code}")
 
 # Parse HTML
 soup = BeautifulSoup(response.content, 'html.parser')
 
 # Find all article containers
 articles = soup.find_all('article')
+print(f"Found {len(articles)} articles.")
 
 # List to store results
 results = []
@@ -51,5 +56,9 @@ for article in articles:
 # for result in results:
     # print(result)
 
-df=pd.DataFrame(results,columns=['Headline','Link','Date'])
-df.to_csv("news.csv")    
+if results:
+    df=pd.DataFrame(results,columns=['Headline','Link','Date'])
+    df.to_csv("news.csv")
+    print(f"✅ Successfully saved {len(results)} articles to news.csv.")
+else:
+    print("⚠️ No articles found. news.csv was not updated.")

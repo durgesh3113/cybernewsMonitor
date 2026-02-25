@@ -1,122 +1,213 @@
 import threading
-import subprocess
 import time
-from flask import Flask, render_template, send_from_directory, request, jsonify
-import pandas as pd
+import os
+import copy
+from flask import Flask, render_template, request, jsonify
+from dotenv import load_dotenv
+from database import Database
+from news_fetcher import fetch_cyber_news
+from classifier import NewsClassifier
+import location_fetcher
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 
-# ======================================================
-# Headline Recommender (with location alerts)
-# ======================================================
-class HeadlineRecommender:
-    def __init__(self, csv_file):
-        self.csv_file = csv_file
-        self.load_data()
+load_dotenv()
 
-    def load_data(self):
-        try:
-            self.data = pd.read_csv(self.csv_file)
-            if not {"Headline", "Link", "Date"}.issubset(self.data.columns):
-                raise ValueError("CSV file missing required columns.")
-            
-            # TF-IDF Vectorization
-            self.vectorizer = TfidfVectorizer(stop_words='english')
-            self.headline_vectors = self.vectorizer.fit_transform(self.data['Headline'].astype(str))
-        except Exception as e:
-            print(f"Error loading data: {e}")
-            self.data = pd.DataFrame(columns=["Headline", "Link", "Date"])
-            self.vectorizer = None
-            self.headline_vectors = None
-
-    def recommend(self, keyword, location=None):
-        if self.vectorizer is None or self.data.empty:
-            return {"error": "No data available. Try again later."}
-
-        keyword_vector = self.vectorizer.transform([keyword])
-        similarities = cosine_similarity(keyword_vector, self.headline_vectors).flatten()
-        most_similar_idx = similarities.argmax()
-
-        result = {
-            "Headline": self.data.iloc[most_similar_idx]['Headline'],
-            "Link": self.data.iloc[most_similar_idx]['Link'],
-            "Date": self.data.iloc[most_similar_idx]['Date'],
-            "Similarity Score": float(similarities[most_similar_idx])
-        }
-
-        # Location-based alert
-        if location:
-            loc = location.lower()
-            headline_text = str(result["Headline"]).lower()
-            if loc in headline_text:
-                result["Alert"] = f"⚠️ Cyber incident detected near {location}!"
-            else:
-                result["Alert"] = f"✅ No direct incident reported near {location}."
-
-        return result
-
-
-# ======================================================
-# Flask App
-# ======================================================
 app = Flask(__name__)
-recommender = HeadlineRecommender("news.csv")
+db = Database()
+classifier = NewsClassifier()
 
-@app.route('/favicon.ico')
-def favicon():
-    return send_from_directory('static', 'favicon.ico', mimetype='image/vnd.microsoft.icon')
+# ── Shared cyber relevance filter ─────────────────────────────────────────
+MUST_HAVE_TERMS = [
+    "ransomware", "phishing", "malware", "data breach", "cyberattack",
+    "cyber attack", "hacking", "hacked", "cybercrime", "cyber crime",
+    "ddos", "exploit", "vulnerability", "zero-day", "botnet",
+    "spyware", "trojan", "identity theft", "data leak", "security breach",
+    "online fraud", "banking fraud", "cyber fraud", "cyber espionage",
+    "cybersecurity incident", "network intrusion", "credential theft",
+    "social engineering", "upi fraud", "atm fraud", "sim swap",
+    "account takeover", "dark web", "threat actor", "cyber threat",
+    "vishing", "smishing", "nation-state attack", "apt ",
+]
 
-@app.route("/")
+def _is_cyber(text: str) -> bool:
+    t = text.lower()
+    return any(term in t for term in MUST_HAVE_TERMS)
+
+def clean_record(record):
+    """Return a plain JSON-safe dict from a MongoDB record."""
+    r = {k: v for k, v in record.items() if k != '_id'}
+    r.setdefault('Headline', '')
+    r.setdefault('Description', '')
+    r.setdefault('Link', '#')
+    r.setdefault('Date', '')
+    r.setdefault('Source', 'Unknown')
+    r.setdefault('Category', 'General Cybersecurity')
+    return r
+
+def tfidf_search(keyword, all_incidents, top_n=5):
+    """Return top_n most relevant incidents using TF-IDF cosine similarity."""
+    corpus = [
+        (r.get('Headline', '') + ' ' + r.get('Description', '') + ' ' + r.get('Category', ''))
+        for r in all_incidents
+    ]
+    vectorizer = TfidfVectorizer(stop_words='english', ngram_range=(1, 2))
+    vectors = vectorizer.fit_transform(corpus)
+    query_vector = vectorizer.transform([keyword])
+    scores = cosine_similarity(query_vector, vectors).flatten()
+    top_indices = scores.argsort()[-top_n:][::-1]
+    return [all_incidents[i] for i in top_indices if scores[i] > 0] or [all_incidents[scores.argmax()]]
+
+@app.route('/')
 def home():
     try:
-        file_path = "news.csv"
-        data = pd.read_csv(file_path)
-        records = data[["Headline", "Link", "Date"]].to_dict(orient="records")
-        return render_template("index.html", records=records)
+        all_records = [clean_record(r) for r in db.get_all_incidents()]
+        # Only show confirmed cyber-related articles in the feed
+        incidents = [
+            r for r in all_records
+            if _is_cyber(r.get('Headline', '') + ' ' + r.get('Description', ''))
+        ]
+        incidents.sort(key=lambda x: x.get('Date', ''), reverse=True)
+        return render_template('index.html', records=incidents,
+                               google_maps_api_key=os.getenv('GOOGLE_MAPS_API_KEY'))
     except Exception as e:
-        print(f"Error: {e}")
-        return "Error loading data"
+        return f'Error loading data: {e}', 500
 
-@app.route("/predict", methods=["POST"])
+@app.route('/predict', methods=['POST'])
 def predict():
     try:
         data = request.json
-        keyword = data.get("keyword")
-        location = data.get("location")
+        keyword = (data.get('keyword') or '').strip()
+        location = (data.get('location') or '').strip()
 
         if not keyword:
-            return jsonify({"error": "Keyword is required"}), 400
+            return jsonify({'error': 'Keyword is required'}), 400
 
-        recommendation = recommender.recommend(keyword, location)
-        return jsonify(recommendation)
+        # Stage 1: MongoDB regex (exact keyword)
+        raw_results = db.search_incidents(keyword)
+        results = [clean_record(r) for r in raw_results]
+
+        # Stage 2: TF-IDF fallback if regex finds nothing
+        if not results:
+            all_raw = db.get_all_incidents()
+            if not all_raw:
+                return jsonify({'error': 'No incidents in database yet. Run: python news_fetcher.py'}), 404
+            all_clean = [clean_record(r) for r in all_raw]
+            results = [clean_record(r) for r in tfidf_search(keyword, all_clean)]
+
+        results.sort(key=lambda x: x.get('Date', ''), reverse=True)
+
+        # Build clean response — avoid putting best_match inside itself
+        best = copy.deepcopy(results[0])
+        related = [copy.deepcopy(r) for r in results[1:5]]  # exclude results[0]
+
+        # Location alert
+        if location:
+            loc = location.lower()
+            haystack = (best.get('Headline', '') + ' ' + best.get('Description', '')).lower()
+            if loc in haystack:
+                best['Alert'] = f"⚠️ Cyber incident detected near <b>{location}</b>!"
+                best['AlertType'] = 'warn'
+            else:
+                best['Alert'] = f"✅ No direct incident at <b>{location}</b>. Showing closest global match."
+                best['AlertType'] = 'safe'
+        else:
+            best['Alert'] = '📍 Enter a location to check for regional threats.'
+            best['AlertType'] = 'info'
+
+        best['RelatedResults'] = related
+        return jsonify(best)
     except Exception as e:
-        return jsonify({"error": str(e)}), 500
+        import traceback; traceback.print_exc()
+        return jsonify({'error': str(e)}), 500
 
+@app.route('/region_feed', methods=['POST'])
+def region_feed():
+    try:
+        data = request.json
+        region = (data.get('region') or '').strip()
+        if not region:
+            return jsonify({'error': 'Region name is required'}), 400
 
-# ======================================================
-# Scraping Task (runs scraping.py)
-# ======================================================
-def run_scraping_task():
+        print(f"\n🔍 Fetching multi-source location news for: {region}")
+
+        # Get state expansion metadata
+        state_info = location_fetcher.get_state_info(region)
+
+        # Live multi-source fetch (auto-expands to all districts if state given)
+        live_articles = location_fetcher.fetch_location_news(region, classifier)
+
+        # Merge with MongoDB stored results — cyber-filtered only
+        mongo_raw = db.search_incidents(region)
+        mongo_articles = [
+            clean_record(r) for r in mongo_raw
+            if _is_cyber(r.get('Headline', '') + ' ' + r.get('Description', ''))
+        ]
+        live_links = {a['Link'] for a in live_articles}
+        for ma in mongo_articles:
+            if ma['Link'] not in live_links:
+                live_articles.append(ma)
+
+        # Final strict cyber filter pass on all merged results
+        live_articles = [
+            a for a in live_articles
+            if _is_cyber(a.get('Headline', '') + ' ' + a.get('Description', ''))
+        ]
+
+        live_articles.sort(key=lambda x: x.get('Date', ''), reverse=True)
+        final = live_articles[:30]
+
+        # Source breakdown
+        source_counts: dict = {}
+        for art in final:
+            src = art.get('Source', 'Unknown')
+            source_counts[src] = source_counts.get(src, 0) + 1
+
+        return jsonify({
+            'region': state_info['canonical_state'],
+            'count': len(final),
+            'sources_used': len(source_counts),
+            'source_breakdown': source_counts,
+            'state_info': state_info,
+            'incidents': final
+        })
+    except Exception as e:
+        import traceback; traceback.print_exc()
+        return jsonify({'error': str(e)}), 500
+
+@app.route('/admin/purge_and_refetch', methods=['POST'])
+def purge_and_refetch():
+    """Remove all non-cyber articles from MongoDB and start a fresh fetch."""
+    try:
+        all_docs = db.get_all_incidents()
+        removed_count = 0
+        for doc in all_docs:
+            text = (doc.get('Headline', '') + ' ' + doc.get('Description', '')).lower()
+            if not _is_cyber(text):
+                db.collection.delete_one({'Link': doc.get('Link')})
+                removed_count += 1
+        
+        # Trigger fresh fetch in background
+        threading.Thread(target=fetch_cyber_news, daemon=True).start()
+        
+        return jsonify({
+            'status': 'success', 
+            'removed_count': removed_count, 
+            'message': 'Purged non-cyber data and started fresh fetch.'
+        })
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+def run_news_fetch_cycle():
     while True:
-        print("Running scraping.py to refresh news...")
         try:
-            subprocess.run(["python", "scraping.py"], check=True)
-            print("✅ scraping.py executed successfully.")
-            
-            # Reload recommender with updated news
-            recommender.load_data()
-            print("🔄 Recommender reloaded with new headlines.")
+            fetch_cyber_news()
         except Exception as e:
-            print(f"Error running scraping.py: {e}")
-        time.sleep(300)  # run every 5 minutes
+            print(f'Background fetch error: {e}')
+        time.sleep(1800)
 
-
-# ======================================================
-# Main Entry Point
-# ======================================================
-if __name__ == "__main__":
-    scraping_thread = threading.Thread(target=run_scraping_task)
-    scraping_thread.daemon = True
-    scraping_thread.start()
-    print("🚀 Starting Flask app...")
-    app.run(debug=True)
+if __name__ == '__main__':
+    fetch_thread = threading.Thread(target=run_news_fetch_cycle, daemon=True)
+    fetch_thread.start()
+    print('🚀 Starting AI Cyber Monitoring App...')
+    app.run(debug=True, use_reloader=False)

@@ -1,175 +1,765 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>AI-Driven Cyber Incident Monitoring</title>
   <style>
-    body {
-      font-family: Arial, sans-serif;
-      background: #f4f7fb;
+    :root {
+      --primary: #1e3c72;
+      --secondary: #2a5298;
+      --accent: #00d2ff;
+      --bg: #eef2f7;
+      --white: #fff;
+    }
+
+    * {
+      box-sizing: border-box;
       margin: 0;
       padding: 0;
     }
+
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: var(--bg);
+      color: #333;
+    }
+
     header {
-      background: #1e3c72;
-      color: white;
-      padding: 15px;
-      text-align: center;
-      font-size: 24px;
+      background: linear-gradient(135deg, var(--primary), var(--secondary));
+      color: #fff;
+      padding: 16px 28px;
+      font-size: 20px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      box-shadow: 0 3px 12px rgba(0, 0, 0, .2);
     }
+
     .container {
-      width: 85%;
-      margin: auto;
-      margin-top: 20px;
+      width: 95%;
+      max-width: 1400px;
+      margin: 20px auto;
     }
+
+    .top-grid {
+      display: grid;
+      grid-template-columns: 420px 1fr;
+      gap: 18px;
+      margin-bottom: 18px;
+    }
+
+    @media(max-width:900px) {
+      .top-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .card {
+      background: var(--white);
+      border-radius: 14px;
+      padding: 22px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, .06);
+    }
+
+    .card-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: #999;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 16px;
+      padding-bottom: 10px;
+      border-bottom: 2px solid var(--bg);
+    }
+
     .search-box {
       display: flex;
-      justify-content: center;
+      flex-direction: column;
       gap: 10px;
+    }
+
+    .input-row {
+      position: relative;
+    }
+
+    .input-row .ico {
+      position: absolute;
+      left: 11px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 16px;
+    }
+
+    .search-box input {
+      width: 100%;
+      padding: 11px 11px 11px 36px;
+      border-radius: 8px;
+      border: 2px solid #e8e8e8;
+      font-size: 14px;
+      outline: none;
+      transition: border-color .2s, box-shadow .2s;
+    }
+
+    .search-box input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(0, 210, 255, .1);
+    }
+
+    .btn-predict {
+      padding: 12px;
+      border: none;
+      background: linear-gradient(135deg, var(--primary), var(--secondary));
+      color: #fff;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 600;
+      transition: opacity .2s, transform .1s;
+    }
+
+    .btn-predict:hover {
+      opacity: .9;
+      transform: translateY(-1px);
+    }
+
+    .btn-predict:disabled {
+      opacity: .6;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    #prediction-panel {
+      display: none;
+      margin-top: 16px;
+      border-top: 2px solid var(--bg);
+      padding-top: 14px;
+    }
+
+    .result-cat-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .result-headline {
+      font-size: 14px;
+      font-weight: 600;
+      color: #111;
+      line-height: 1.5;
+      margin-bottom: 8px;
+    }
+
+    .result-desc {
+      font-size: 12px;
+      color: #777;
+      line-height: 1.6;
+      margin-bottom: 8px;
+    }
+
+    .alert-box {
+      margin-top: 12px;
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 500;
+      line-height: 1.5;
+    }
+
+    .alert-warn {
+      background: #fff3e0;
+      border-left: 4px solid #ff9800;
+      color: #7a4100;
+    }
+
+    .alert-safe {
+      background: #e8f5e9;
+      border-left: 4px solid #4caf50;
+      color: #1b5e20;
+    }
+
+    .alert-info {
+      background: #e3f2fd;
+      border-left: 4px solid #2196f3;
+      color: #0d47a1;
+    }
+
+    .related-list {
+      margin-top: 14px;
+    }
+
+    .related-title {
+      font-size: 11px;
+      color: #aaa;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 8px;
+      font-weight: 700;
+    }
+
+    .related-item {
+      padding: 8px 0;
+      border-bottom: 1px solid #f5f5f5;
+      font-size: 12px;
+    }
+
+    .related-item:last-child {
+      border: none;
+    }
+
+    .related-item a {
+      color: var(--secondary);
+      font-weight: 600;
+    }
+
+    .related-meta {
+      font-size: 11px;
+      color: #bbb;
+      margin-top: 2px;
+    }
+
+    #map {
+      height: 100%;
+      min-height: 420px;
+      width: 100%;
+      border-radius: 14px;
+    }
+
+    .map-card {
+      padding: 0;
+      overflow: hidden;
+      position: relative;
+    }
+
+    #map-hint {
+      position: absolute;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(30, 60, 114, .85);
+      color: #fff;
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-size: 12px;
+      pointer-events: none;
+      z-index: 10;
+      white-space: nowrap;
+    }
+
+    #region-panel {
+      display: none;
+      margin-bottom: 18px;
+    }
+
+    .region-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+
+    #region-count {
+      font-size: 12px;
+      color: #aaa;
+      margin-top: 3px;
+    }
+
+    #region-sources {
+      margin-top: 8px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+
+    .region-item {
+      padding: 12px;
+      background: #f9fbff;
+      border-radius: 8px;
+      margin-bottom: 8px;
+      border: 1px solid #eef;
+    }
+
+    .region-item-headline {
+      font-weight: 600;
+      font-size: 13px;
+      color: #111;
+      margin-bottom: 4px;
+    }
+
+    .region-item-desc {
+      font-size: 12px;
+      color: #777;
+      margin-bottom: 6px;
+      line-height: 1.5;
+    }
+
+    .region-item-meta {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 20px;
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .5px;
+    }
+
+    .b-ransomware {
+      background: #ffebee;
+      color: #c62828;
+    }
+
+    .b-phishing {
+      background: #fff3e0;
+      color: #e65100;
+    }
+
+    .b-malware {
+      background: #f3e5f5;
+      color: #7b1fa2;
+    }
+
+    .b-databreach {
+      background: #e8eaf6;
+      color: #283593;
+    }
+
+    .b-vulnerability {
+      background: #e0f2f1;
+      color: #00695c;
+    }
+
+    .b-ddos {
+      background: #fce4ec;
+      color: #880e4f;
+    }
+
+    .b-cyberespionage {
+      background: #e8f5e9;
+      color: #2e7d32;
+    }
+
+    .b-generalsecurity {
+      background: #ffe0b2;
+      color: #bf360c;
+    }
+
+    .b-default {
+      background: #eee;
+      color: #555;
+    }
+
+    .feed-card {
       margin-bottom: 20px;
     }
-    .search-box input {
-      padding: 10px;
-      border-radius: 5px;
-      border: 1px solid #ccc;
-    }
-    .search-box button {
-      padding: 10px 20px;
-      border: none;
-      background: #1e3c72;
-      color: white;
-      border-radius: 5px;
-      cursor: pointer;
-    }
-    .search-box button:hover {
-      background: #2a5298;
-    }
+
     table {
       width: 100%;
-      border-collapse: collapse;
-      margin-top: 20px;
-      background: white;
-      box-shadow: 0px 2px 8px rgba(0,0,0,0.1);
+      border-collapse: separate;
+      border-spacing: 0 6px;
     }
-    th, td {
-      padding: 12px;
-      text-align: left;
-      border-bottom: 1px solid #ddd;
-    }
+
     th {
-      background: #1e3c72;
-      color: white;
+      text-align: left;
+      padding: 10px 14px;
+      color: #bbb;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .5px;
     }
-    tr:hover { background: #f1f1f1; }
-    .prediction-box {
-      margin-top: 30px;
-      padding: 20px;
+
+    td {
+      padding: 12px 14px;
       background: #fff;
-      border-radius: 10px;
-      box-shadow: 0px 2px 8px rgba(0,0,0,0.1);
+      font-size: 13px;
+      border-top: 1px solid #f0f0f0;
+      border-bottom: 1px solid #f0f0f0;
     }
-    .prediction-box h2 {
-      color: #1e3c72;
+
+    td:first-child {
+      border-left: 1px solid #f0f0f0;
+      border-radius: 8px 0 0 8px;
     }
-    .prediction-result {
-      margin-top: 10px;
-      font-size: 18px;
+
+    td:last-child {
+      border-right: 1px solid #f0f0f0;
+      border-radius: 0 8px 8px 0;
     }
+
+    tr:hover td {
+      background: #f6f9ff;
+    }
+
+    .cell-headline {
+      font-weight: 600;
+      color: #111;
+      display: block;
+      margin-bottom: 3px;
+    }
+
+    .cell-desc {
+      font-size: 11px;
+      color: #aaa;
+    }
+
     a {
-      color: #2a5298;
+      color: var(--secondary);
       text-decoration: none;
+      font-weight: 600;
+    }
+
+    a:hover {
+      color: var(--accent);
+    }
+
+    .src-pill {
+      background: #f5f5f5;
+      color: #888;
+      border-radius: 20px;
+      padding: 2px 9px;
+      font-size: 11px;
+    }
+
+    .date-pill {
+      color: #ccc;
+      font-size: 11px;
+    }
+
+    .spinner {
+      width: 16px;
+      height: 16px;
+      border: 3px solid #eee;
+      border-top: 3px solid var(--primary);
+      border-radius: 50%;
+      animation: spin .7s linear infinite;
+      display: inline-block;
+      vertical-align: middle;
+    }
+
+    @keyframes spin {
+      to {
+        transform: rotate(360deg);
+      }
     }
   </style>
 </head>
+
 <body>
-  <header>AI-Driven Cyber Incident Monitoring</header>
+  <header>&#x1F6E1;&#xFE0F; AI-Driven Cyber Incident Monitoring</header>
 
   <div class="container">
-    <!-- Search Section -->
-    <div class="search-box">
-      <input type="text" id="keyword" placeholder="Enter keyword (e.g. ransomware, phishing)">
-      <input type="text" id="location" placeholder="Your location (auto-detected)">
-      <button onclick="getPrediction()">Predict</button>
+    <!-- Top row -->
+    <div class="top-grid">
+      <!-- Search card -->
+      <div class="card">
+        <div class="card-title">&#x1F50D; Threat Intelligence Search</div>
+        <div class="search-box">
+          <div class="input-row">
+            <span class="ico">&#x1F3AF;</span>
+            <input type="text" id="keyword" placeholder="e.g. ransomware, phishing, DDoS...">
+          </div>
+          <div class="input-row">
+            <span class="ico">&#x1F4CD;</span>
+            <input type="text" id="location" placeholder="City / Country (auto-detecting...)">
+          </div>
+          <button class="btn-predict" id="predict-btn" onclick="getPrediction()">Generate AI Prediction</button>
+        </div>
+        <div id="prediction-panel">
+          <div id="prediction-content"></div>
+        </div>
+      </div>
+      <!-- Map card -->
+      <div class="card map-card">
+        <div id="map"></div>
+        <div id="map-hint">&#x1F4CC; Click on the map to see regional cyber incidents</div>
+      </div>
     </div>
 
-    <!-- Prediction Section -->
-    <div class="prediction-box" id="prediction-box" style="display:none;">
-      <h2>Prediction Result</h2>
-      <div class="prediction-result" id="prediction-result"></div>
+    <!-- Regional feed panel -->
+    <div class="card" id="region-panel">
+      <div class="region-header">
+        <div>
+          <div class="card-title" style="border:0;padding:0;margin:0">
+            &#x1F4E1; Live Regional Feed &mdash; <span id="region-name"></span>
+          </div>
+          <div id="region-count"></div>
+          <div id="region-sources"></div>
+        </div>
+        <button onclick="document.getElementById('region-panel').style.display='none'"
+          style="background:none;border:1px solid #eee;padding:4px 10px;border-radius:6px;cursor:pointer;font-size:12px;color:#999;">
+          &#x2715; Close
+        </button>
+      </div>
+      <div id="region-items"></div>
     </div>
 
-    <!-- News Table -->
-    <h2>Latest Cybersecurity News</h2>
-    <table>
-      <tr>
-        <th>Headline</th>
-        <th>Date</th>
-        <th>Link</th>
-      </tr>
-      {% for record in records %}
-      <tr>
-        <td>{{ record['Headline'] }}</td>
-        <td>{{ record['Date'] }}</td>
-        <td><a href="{{ record['Link'] }}" target="_blank">Read More</a></td>
-      </tr>
-      {% endfor %}
-    </table>
+    <!-- Live feed table -->
+    <div class="card feed-card">
+      <div class="card-title">&#x1F4E1; Live Incident Feed &mdash; MongoDB + NewsAPI</div>
+      <table>
+        <thead>
+          <tr>
+            <th style="width:50%">Incident</th>
+            <th>Category</th>
+            <th>Source</th>
+            <th>Date</th>
+            <th>Read</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for record in records %}
+          <tr>
+            <td>
+              <span class="cell-headline">{{ record['Headline'] }}</span>
+              {% if record.get('Description') %}
+              <span class="cell-desc">{{ record['Description'][:110] }}&#x2026;</span>
+              {% endif %}
+            </td>
+            <td>
+              <span class="badge b-{{ record.get('Category','General Security').lower().replace(' ','') }}">
+                {{ record.get('Category','General') }}
+              </span>
+            </td>
+            <td><span class="src-pill">{{ record.get('Source','—') }}</span></td>
+            <td><span class="date-pill">{{ record.get('Date','')[:10] }}</span></td>
+            <td><a href="{{ record['Link'] }}" target="_blank">&#x2197;</a></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
   </div>
 
+  <script src="https://maps.googleapis.com/maps/api/js?key={{ google_maps_api_key }}&callback=initMap" async
+    defer></script>
   <script>
-    // Try to auto-detect location (city/country) via browser geolocation + reverse lookup API
-    window.onload = () => {
+    let map, activeMarker;
+
+    function initMap() {
+      map = new google.maps.Map(document.getElementById('map'), {
+        zoom: 2, center: { lat: 20, lng: 0 },
+        styles: [
+          { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#1e3c72' }] },
+          { featureType: 'landscape', elementType: 'geometry', stylers: [{ color: '#e8eff8' }] }
+        ]
+      });
+      map.addListener('click', async (e) => {
+        const lat = e.latLng.lat(), lng = e.latLng.lng();
+        dropPin(e.latLng);
+        let regionName = 'Selected Region';
+        try {
+          const res = await fetch('https://nominatim.openstreetmap.org/reverse?lat=' + lat + '&lon=' + lng + '&format=json');
+          const d = await res.json();
+          const city = d.address.city || d.address.town || d.address.county || d.address.state || '';
+          const country = d.address.country || '';
+          regionName = city && city !== country ? city + ', ' + country : country || regionName;
+        } catch (_) { }
+        fetchRegionFeed(regionName);
+      });
+    }
+
+    function dropPin(position, title) {
+      if (activeMarker) activeMarker.setMap(null);
+      activeMarker = new google.maps.Marker({
+        map, position, title: title || '',
+        animation: google.maps.Animation.DROP,
+        icon: 'https://maps.google.com/mapfiles/ms/icons/red-dot.png'
+      });
+    }
+
+    // ── Auto-detect user location ──
+    window.addEventListener('load', () => {
       if (navigator.geolocation) {
-        navigator.geolocation.getCurrentPosition(async (position) => {
-          const lat = position.coords.latitude;
-          const lon = position.coords.longitude;
+        navigator.geolocation.getCurrentPosition(async (pos) => {
+          const lat = pos.coords.latitude, lng = pos.coords.longitude;
           try {
-            // Free reverse geocoding API (OpenStreetMap Nominatim)
-            const res = await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lon}&format=json`);
-            const data = await res.json();
-            const city = data.address.city || data.address.town || data.address.village || "";
-            const country = data.address.country || "";
-            document.getElementById("location").value = city + (country ? ", " + country : "");
-          } catch (err) {
-            console.log("Location lookup failed", err);
-          }
+            const res = await fetch('https://nominatim.openstreetmap.org/reverse?lat=' + lat + '&lon=' + lng + '&format=json');
+            const d = await res.json();
+            const city = d.address.city || d.address.town || d.address.state || '';
+            const country = d.address.country || '';
+            document.getElementById('location').value = city ? city + ', ' + country : country;
+          } catch (_) { }
+        }, () => {
+          document.getElementById('location').placeholder = 'Enter your city or country';
         });
       }
-    };
+    });
 
-    // Prediction Request
+    // ── Badge CSS class helper ──
+    function badgeClass(cat) {
+      return 'b-' + (cat || 'generalsecurity').toLowerCase().replace(/\s+/g, '');
+    }
+
+    // ── Region feed (map pin or search) ──
+    async function fetchRegionFeed(regionName) {
+      const panel = document.getElementById('region-panel');
+      const nameEl = document.getElementById('region-name');
+      const countEl = document.getElementById('region-count');
+      const sourcesEl = document.getElementById('region-sources');
+      const itemsEl = document.getElementById('region-items');
+
+      panel.style.display = 'block';
+      nameEl.textContent = regionName;
+      countEl.textContent = 'Scanning sources...';
+      sourcesEl.innerHTML = '';
+      itemsEl.innerHTML =
+        '<div style="color:#aaa;font-size:13px;padding:14px 0;display:flex;align-items:center;gap:10px;">' +
+        '<span class="spinner"></span>' +
+        '<span>Searching 17+ sources — Google News, NewsAPI, NDTV, Times of India, Hindustan Times, The Hindu, India Today, ANI, BleepingComputer, Krebs on Security &amp; more...</span></div>';
+      panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+      try {
+        const res = await fetch('/region_feed', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ region: regionName })
+        });
+        const data = await res.json();
+
+        if (data.error) {
+          countEl.textContent = '';
+          itemsEl.innerHTML = '<div class="alert-box alert-info">&#x2139;&#xFE0F; ' + data.error + '</div>';
+          return;
+        }
+
+        countEl.textContent = data.count + ' article(s) found across ' + (data.sources_used || 0) + ' source(s)';
+
+        // Show state expansion info (if this was a state-level search)
+        if (data.state_info && data.state_info.is_state_search) {
+          var si = data.state_info;
+          var preview = si.sub_regions.slice(0, 8).join(', ') + (si.sub_regions.length > 8 ? '...' : '');
+          sourcesEl.innerHTML =
+            '<div style="background:#f0f7ff;border-left:3px solid #2a5298;padding:8px 12px;border-radius:8px;margin-bottom:10px;font-size:12px;color:#1e3c72;">' +
+            '<b>&#x1F5FA;&#xFE0F; State-wide search expanded to ' + si.sub_regions_count + ' regions:</b> ' +
+            preview + '</div>';
+        } else {
+          sourcesEl.innerHTML = '';
+        }
+
+        // Source breakdown pills
+        if (data.source_breakdown) {
+          var pills = Object.entries(data.source_breakdown)
+            .sort(function (a, b) { return b[1] - a[1]; })
+            .map(function (e) {
+              return '<span style="background:#e8f0fe;color:#1e3c72;border-radius:20px;padding:2px 9px;font-size:11px;font-weight:600;">' + e[0] + ' (' + e[1] + ')</span>';
+            }).join('');
+          sourcesEl.innerHTML += '<div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:6px;">' + pills + '</div>';
+        }
+
+        if (!data.incidents || data.incidents.length === 0) {
+          itemsEl.innerHTML =
+            '<div class="alert-box alert-safe" style="margin-top:12px">' +
+            '&#x2705; No direct cyber incidents found for <b>' + regionName + '</b>. This region appears unaffected.</div>';
+          return;
+        }
+
+        itemsEl.innerHTML = data.incidents.map(r => {
+          const cat = r.Category || 'General Security';
+          const bClass = badgeClass(cat);
+          const desc = r.Description ? r.Description.substring(0, 150) + '...' : '';
+          const date = (r.Date || '').substring(0, 10);
+          const source = r.Source || 'Unknown';
+          return '<div class="region-item">' +
+            '<div class="region-item-headline">' + r.Headline + '</div>' +
+            (desc ? '<div class="region-item-desc">' + desc + '</div>' : '') +
+            '<div class="region-item-meta">' +
+            '<span class="badge ' + bClass + '">' + cat + '</span>' +
+            '<span class="src-pill">&#x1F4F0; ' + source + '</span>' +
+            '<span class="date-pill">&#x1F4C5; ' + date + '</span>' +
+            '<a href="' + r.Link + '" target="_blank" style="margin-left:auto;font-size:12px;">Read &#x2192;</a>' +
+            '</div></div>';
+        }).join('');
+      } catch (err) {
+        countEl.textContent = '';
+        itemsEl.innerHTML = '<div class="alert-box alert-warn">Error: ' + err.message + '</div>';
+      }
+    }
+
+    // ── AI Prediction ──
     async function getPrediction() {
-      const keyword = document.getElementById("keyword").value;
-      const location = document.getElementById("location").value;
+      const keyword = document.getElementById('keyword').value.trim();
+      const location = document.getElementById('location').value.trim();
+      if (!keyword) { alert('Please enter a keyword!'); return; }
 
-      if (!keyword) {
-        alert("Please enter a keyword!");
-        return;
+      const btn = document.getElementById('predict-btn');
+      const panel = document.getElementById('prediction-panel');
+      const content = document.getElementById('prediction-content');
+
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner"></span> Analysing...';
+      panel.style.display = 'block';
+      content.innerHTML = '<div style="font-size:13px;color:#aaa;padding:8px 0">Querying AI model...</div>';
+
+      try {
+        const res = await fetch('/predict', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ keyword, location })
+        });
+        const r = await res.json();
+
+        if (r.error) {
+          content.innerHTML = '<div class="alert-box alert-info">&#x2139;&#xFE0F; ' + r.error + '</div>';
+          return;
+        }
+
+        const alertCls = r.AlertType === 'warn' ? 'alert-warn' : r.AlertType === 'safe' ? 'alert-safe' : 'alert-info';
+        const cat = r.Category || 'General Security';
+        const bClass = badgeClass(cat);
+        const date = (r.Date || '').substring(0, 10);
+
+        let relatedHTML = '';
+        if (r.RelatedResults && r.RelatedResults.length) {
+          relatedHTML = '<div class="related-list"><div class="related-title">Related incidents (' + r.RelatedResults.length + ')</div>' +
+            r.RelatedResults.map(x =>
+              '<div class="related-item">' +
+              '<span class="badge ' + badgeClass(x.Category) + '">' + (x.Category || '—') + '</span> ' +
+              '<a href="' + x.Link + '" target="_blank">' + x.Headline + '</a>' +
+              '<div class="related-meta">' + (x.Source || '') + ' &middot; ' + (x.Date || '').substring(0, 10) + '</div>' +
+              '</div>'
+            ).join('') + '</div>';
+        }
+
+        content.innerHTML =
+          '<div class="result-cat-row">' +
+          '<span class="badge ' + bClass + '">' + cat + '</span>' +
+          '<span style="font-size:12px;color:#aaa;">' + (r.Source || '') + ' &middot; ' + date + '</span>' +
+          '</div>' +
+          '<div class="result-headline">' + r.Headline + '</div>' +
+          '<div class="result-desc">' + (r.Description || '') + '</div>' +
+          '<a href="' + r.Link + '" target="_blank" style="font-size:13px">Read full report &#x2192;</a>' +
+          '<div class="alert-box ' + alertCls + '">' + (r.Alert || '') + '</div>' +
+          relatedHTML;
+
+        // Pin location on map and fetch regional feed
+        if (location && map) {
+          new google.maps.Geocoder().geocode({ address: location }, (results, status) => {
+            if (status === 'OK') {
+              const pos = results[0].geometry.location;
+              map.setCenter(pos); map.setZoom(8);
+              dropPin(pos, location);
+            }
+          });
+          fetchRegionFeed(location);
+        }
+      } catch (err) {
+        content.innerHTML = '<div class="alert-box alert-warn">Error: ' + err.message + '</div>';
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = 'Generate AI Prediction';
       }
-
-      const response = await fetch("/predict", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ keyword, location })
-      });
-
-      const result = await response.json();
-      const box = document.getElementById("prediction-box");
-      const output = document.getElementById("prediction-result");
-
-      if (result.error) {
-        output.innerHTML = `<span style="color:red;">Error: ${result.error}</span>`;
-      } else {
-        output.innerHTML = `
-          <b>Headline:</b> ${result.Headline}<br>
-          <b>Date:</b> ${result.Date}<br>
-          <b>Relevance Score:</b> ${result["Similarity Score"].toFixed(4)}<br>
-          <b>Link:</b> <a href="${result.Link}" target="_blank">Read More</a><br><br>
-          <b>Alert:</b> ${result.Alert || "No location info provided."}
-        `;
-      }
-      box.style.display = "block";
     }
   </script>
 </body>
+
 </html>

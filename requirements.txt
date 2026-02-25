@@ -1,0 +1,11 @@
+flask
+pandas
+scikit-learn
+beautifulsoup4
+requests
+pymongo
+googlemaps
+python-dotenv
+feedparser
+transformers
+torch
